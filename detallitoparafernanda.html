@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12142a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Flores">
+<title>Todas las flores</title>
+<meta name="claude:search" content="Página interactiva que dibuja ramos de flores animados con caracteres ASCII sobre un cielo oscuro con estrellas brillantes. La persona escribe el nombre de una flor (gerberas, rosas, tulipanes, hortensias, girasoles, margaritas, lavanda, peonías) y aparece un ramo armado con esa flor como protagonista y sus complementos. Parecido al arte ASCII animado de terminal o a una tarjeta digital de flores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE tierno, nocturno, íntimo
+   IDEA una terminal de noche que "imprime" flores a mano, carácter por carácter
+   PICTURE el ramo ASCII animado ocupa toda la pantalla, sobre estrellas que titilan
+   COLOUR fondo azul noche #12142a, tallos verde menta, flores en rosa/rojo/amarillo/azul/violeta
+   TYPE IBM Plex Mono para todo, como en la terminal; LAYOUT una sola pantalla, pregunta al centro */
+:root{color-scheme:dark;--bg:#12142a;--bg2:#1c2040;--ink:#f3eefe;--soft:#b9b4d6;--pink:#ff7eb6;--mint:#7fe0a0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 40%,var(--bg2),var(--bg) 70%);color:var(--ink);font:16px/1.5 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-hidden="true"></canvas>
+
+<style>
+.intro{position:fixed;inset:0;display:grid;place-items:center;padding:24px max(5vw,18px);transition:opacity .9s ease,visibility .9s}
+.intro.off{opacity:0;visibility:hidden}
+.card{width:min(560px,100%);text-align:center}
+.q{margin:0 0 28px;font-size:clamp(21px,4.6vw,32px);line-height:1.3;font-weight:600;text-wrap:balance;color:var(--ink);text-shadow:0 0 18px rgba(255,126,182,.55),0 0 2px rgba(255,255,255,.6)}
+.q .c{display:inline-block;width:.6em;animation:blink 1s steps(1) infinite;color:var(--pink)}
+@keyframes blink{50%{opacity:0}}
+form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.field{flex:1 1 260px;position:relative}
+.field span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--mint);pointer-events:none}
+input{width:100%;height:52px;padding:0 14px 0 36px;font:inherit;font-size:17px;color:var(--ink);background:rgba(8,9,22,.85);border:1.5px solid rgba(255,126,182,.7);border-radius:10px;outline:none;box-shadow:0 0 0 0 rgba(255,126,182,0),0 0 22px rgba(255,126,182,.25) inset;transition:box-shadow .25s,border-color .25s}
+input::placeholder{color:#7d78a0}
+input:focus{border-color:#ffb3d4;box-shadow:0 0 0 4px rgba(255,126,182,.22),0 0 26px rgba(255,126,182,.35)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+button{height:52px;padding:0 20px;font:inherit;font-size:16px;font-weight:600;color:#1a0b14;background:var(--pink);border:0;border-radius:10px;cursor:pointer;box-shadow:0 0 22px rgba(255,126,182,.45)}
+button:hover{background:#ff9cc8}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.hint{margin:16px 0 0;font-size:13px;color:var(--soft)}
+.top{position:fixed;left:0;right:0;top:max(18px,env(safe-area-inset-top));padding:0 max(5vw,18px);text-align:center;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.top.on{opacity:1}
+.name{margin:0;font-size:clamp(15px,3.4vw,19px);color:var(--soft);letter-spacing:.02em}
+.msg{white-space:pre-line;margin:0 auto;max-width:560px;font-size:clamp(16px,3.8vw,21px);font-weight:600;line-height:1.35;text-wrap:balance;color:var(--ink);text-shadow:0 0 16px rgba(255,126,182,.6)}
+.again{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);height:44px;font-size:14px;background:rgba(8,9,22,.8);color:var(--ink);border:1.5px solid rgba(255,126,182,.6);box-shadow:0 0 16px rgba(255,126,182,.25);opacity:0;visibility:hidden;transition:opacity .8s,visibility .8s}
+.again.on{opacity:1;visibility:visible}
+.again:hover{background:rgba(40,20,40,.9)}
+/* botón discreto y lista de flores */
+.all{margin:10px auto 0;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;background:none;border:0;box-shadow:none;font-size:20px;font-weight:400;color:#8d88b0;opacity:.6;cursor:pointer;border-radius:50%;transition:opacity .3s,color .3s}
+.all:hover,.all:focus-visible{opacity:1;color:var(--pink);background:none}
+.all span{border-bottom:1px dotted currentColor}
+.sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 14px 14px;background:rgba(10,11,26,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .35s}
+.sheet.on{opacity:1}
+.sheet[hidden]{display:none}
+.panel{width:min(680px,100%);max-height:min(82vh,760px);display:flex;flex-direction:column;background:rgba(18,20,42,.96);border:1.5px solid rgba(255,126,182,.55);border-radius:16px;box-shadow:0 0 40px rgba(255,126,182,.18),0 20px 60px rgba(0,0,0,.5);transform:translateY(10px);transition:transform .35s}
+.sheet.on .panel{transform:none}
+.ph{display:flex;align-items:flex-start;gap:12px;padding:18px 18px 12px;border-bottom:1px dashed rgba(255,126,182,.25)}
+.ph div{flex:1}
+.ph h2{margin:0;font-size:20px;font-weight:600;color:var(--ink);text-shadow:0 0 14px rgba(255,126,182,.45)}
+.ph p{margin:4px 0 0;font-size:13px;color:var(--soft)}
+.x{flex:none;width:44px;height:44px;padding:0;font-size:22px;line-height:1;color:var(--soft);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);box-shadow:none;border-radius:50%}
+.x:hover{color:var(--ink);background:rgba(255,126,182,.15)}
+.lista{list-style:none;margin:0;padding:10px 10px 16px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px}
+.lista button{width:100%;height:auto;min-height:48px;display:flex;align-items:center;gap:10px;padding:6px 10px;text-align:left;font-size:15px;font-weight:400;color:var(--ink);background:none;border:1px solid transparent;border-radius:10px;box-shadow:none}
+.lista button:hover,.lista button:focus-visible{background:rgba(255,126,182,.1);border-color:rgba(255,126,182,.35)}
+.lista img{flex:none;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.06),transparent 70%)}
+.lista small{display:block;font-size:12px;color:#8d88b0}
+</style>
+<section class="intro" id="intro">
+  <div class="card">
+    <h1 class="q">Te entrego todas las flores del mundo, al alcance de tu mano<span class="c">_</span></h1>
+    <form id="f" autocomplete="off">
+      <label class="field"><span>&gt;</span>
+        <input id="inp" type="text" maxlength="40" placeholder="escribe una flor…" aria-label="Nombre de la flor para tu ramo" spellcheck="false" autocapitalize="none">
+      </label>
+      <button type="submit">¿lista? ✿</button>
+    </form>
+    <p class="hint">la flor que desees, en el color que más te guste</p>
+    <button class="all" id="allBtn" type="button" aria-haspopup="dialog" aria-label="Ver todas las flores" title="Ver todas las flores">✿</button>
+  </div>
+</section>
+<div class="top" id="top"><p class="msg" id="msg" hidden>No importa qué hagas, qué digas o qué escribas, siempre te mereces todo.</p></div>
+<button class="again" id="again" type="button">Pide otro!</button>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="panel">
+    <div class="ph"><div><h2 id="sheetT">Todas las flores</h2><p id="sheetN">toca una para elegirla</p></div><button class="x" id="sheetX" type="button" aria-label="Cerrar">×</button></div>
+    <ul class="lista" id="lista"></ul>
+  </div>
+</div>
+
+<script>
+{
+/* ================= utilidades ================= */
+const hex=h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]};
+const mix=(a,b,k)=>{k=Math.max(0,Math.min(1,k));return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]};
+const WH=[255,255,255],BK=[0,0,0],HOJA=[95,211,141];
+const rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+const hash=(a,b,c)=>{let h=Math.imul(Math.round(a),374761393)^Math.imul(Math.round(b),668265263)^Math.imul(Math.round(c*1000),1274126177);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+const frac=x=>x-Math.floor(x),TAU=Math.PI*2,PI=Math.PI;
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+// carácter que sigue una dirección en pantalla (y hacia abajo)
+function dirCh(t){const a=((t%PI)+PI)%PI,s=PI/8;return a<s||a>7*s?"-":a<3*s?"\\":a<5*s?"|":"/";}
+// borde redondo: tangente, con ( ) en los costados
+function rimCh(t){const c=dirCh(t+PI/2);return c!=="|"?c:Math.cos(t)<0?"(":")";}
+// pétalo elíptico con centro a distancia d en el ángulo a
+function pet(x,y,a,d,L,W){const c=Math.cos(a),s=Math.sin(a),u=x*c+y*s-d,v=-x*s+y*c,q=(u/L)**2+(v/W)**2;return q<1?{u:u/L,v:v/W,q}:null;}
+// hoja o pétalo en punta que nace en el centro
+function leaf(x,y,a,L,W){const c=Math.cos(a),s=Math.sin(a),u=(x*c+y*s)/L;if(u<0||u>1)return null;const v=(-x*s+y*c)/W,w=Math.pow(Math.sin(PI*Math.pow(u,.75)),.8);return Math.abs(v)<w?{u,v:v/(w||1)}:null;}
+function seg(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(x-ax-t*dx,y-ay-t*dy);}
+// textura estándar de un pétalo: borde claro, vena central, relleno
+function petCell(h,a,it,c,th){
+  if(h.q>.72)return[rimCh(th+it.rot),mix(c,WH,.3)];
+  if(Math.abs(h.v)<.13&&h.u>-.7)return[dirCh(a+it.rot),mix(c,WH,.15)];
+  return[h.u<-.3?"%":"o",mix(c,BK,.12*(1-h.u))];
+}
+function bell(dx,dy,up,c){if(up)dy=-dy;if(dy<-.2||dy>.2)return null;const w=.12+.16*(dy+.2)/.4;if(Math.abs(dx)>w)return null;
+  if(dy>.12)return["~",mix(c,WH,.35)];if(Math.abs(dx)>w-.07)return[dx<0?"(":")",c];return["o",mix(c,BK,.12)];}
+
+/* ================= formas de flor =================
+   Cada forma recibe x, y (en radios de la flor; y hacia abajo), r, ángulo th y la flor (it),
+   y devuelve [carácter, color, opacidad] o null. */
+const FL={
+  gerbera(x,y,r,th,it){
+    if(r>1.02)return null;
+    if(r<.12)return["@",mix(it.cc,WH,.25)];
+    if(r<.24)return[hash(x*9,y*9,it.s)<.5?"%":"#",it.cd];
+    if(r<.31)return[":",[255,214,90]];
+    const f=Math.abs(Math.cos(it.n*th/2)),t=(r-.31)/.69;
+    if(r>.9+.1*f)return null;
+    if(f<.12+.8*t*t)return t<.7?[".",mix(it.c,BK,.45),.7]:null;
+    return[r>.9?"'":dirCh(th+it.rot),mix(mix(it.c,WH,.06+.3*f*t),BK,.28*(1-t))];
+  },
+  margarita(x,y,r,th,it){
+    const p=it.p;if(r>1.02)return null;
+    const core=p.yel?.18:.3;
+    if(r<core){const q=hash(x*8,y*8,it.s);
+      if(p.fr)return[q<.5?"*":"o",mix(it.c,BK,.35)];
+      if(p.yel)return[q<.5?"*":"o",mix(it.c,[230,140,20],.4)];
+      return[r<.12?"@":q<.4?"o":q<.75?"*":"°",mix([255,180,30],[255,232,110],1-r/.3)];}
+    const f=Math.abs(Math.cos(it.n*th/2)),t=(r-core)/(1-core);
+    if(r>.86+.14*f||f<.05+.55*t*t*t)return null;
+    if(p.fr&&r>.82)return["^",mix(it.c,WH,.3)];
+    const base=p.yel?mix(it.c,[255,160,20],.25):mix(it.c,[185,175,235],.45);
+    return[r>.88?"'":dirCh(th+it.rot),mix(base,it.c,t)];
+  },
+  girasol(x,y,r,th,it){
+    const p=it.p;if(r>1.02)return null;const core=p.cone?.38:p.dark?.3:.46;
+    if(r<core){const v=Math.sin(th*13+r*38)*Math.sin(-th*21+r*38);
+      if(p.cone)return[v>0?"^":"*",mix([170,80,30],[230,130,40],(v+1)/2)];
+      if(p.dark)return[v>0?"@":"#",mix([70,40,20],[120,70,30],(v+1)/2)];
+      if(r<.15)return[v>0?"o":"%",[160,150,60]];
+      return[v>.3?"@":v>-.2?"#":"%",mix([125,62,22],[200,112,44],(v+1)/2)];}
+    if(r<core+.07)return["*",p.cone?[255,160,60]:[255,150,30]];
+    const f=Math.abs(Math.cos(it.n*th/2)),t=(r-core-.07)/(1-core-.07);
+    if(f<t*.95+.05)return t<.4?[".",mix(it.c,BK,.45),.6]:null;
+    return[dirCh(th+it.rot),mix(mix(it.c,[255,150,0],.3),mix(it.c,WH,.35),f*(1-t*.5))];
+  },
+  rosa(x,y,r,th,it){
+    const p=it.p,e=.9+.1*Math.cos(5*th+it.s);
+    if(r>e)return null;
+    if(p.open&&r<.2)return[hash(x*9,y*9,it.s)<.5?"*":"'",[255,214,90]];
+    if(r<.13)return["@",mix(it.c,BK,.35)];
+    const s=frac(th/TAU+r*(p.tight?3.6:2.3)+it.s*.1);
+    if(s<(p.soft?.11:.17))return[x<0?"(":")",mix(it.c,WH,.4)];
+    if(r>e-.1)return[rimCh(th+it.rot),mix(it.c,WH,.2)];
+    return[p.soft?"o":r<.55?"%":"o",mix(it.c,BK,(p.soft?.15:.3)*(1-r))];
+  },
+  peonia(x,y,r,th,it){
+    const p=it.p,c=it.c;
+    const e=p.serr?.84+.16*Math.abs(Math.sin(9*th+it.s)):p.dalia?.9+.1*Math.abs(Math.cos(8*(th-it.s))):.86+.14*Math.abs(Math.sin(4.5*th+it.s));
+    if(r>e)return null;
+    if(p.dalia){
+      if(r<.14)return["@",mix(c,[255,220,90],.55)];
+      const ring=frac(r*5+.5*Math.abs(Math.cos(10*(th-it.s))));
+      if(ring<.28)return[rimCh(th+it.rot),mix(c,WH,.35)];
+      return[dirCh(th+it.rot),mix(c,BK,.22*(1-r))];}
+    if(p.serr){
+      if(r>e-.12)return[hash(x*9,y*9,it.s)<.5?"^":"v",mix(c,WH,.35)];
+      const fr=frac(r*6+.35*Math.sin(11*th+it.s));
+      return[fr<.3?"~":fr<.65?"%":"o",mix(c,fr<.3?WH:BK,.2)];}
+    if(p.dense){
+      const fr=frac(r*7+.4*Math.sin(13*th+it.s*2));
+      return[fr<.3?"~":fr<.6?"%":"o",mix(c,fr<.3?WH:BK,fr<.3?.3:.2*(1-r))];}
+    if(r<.2)return[hash(x*7,y*7,it.s)<.5?"@":"o",mix([255,236,190],c,.35)];
+    const fr=frac(r*4.2+.3*Math.sin(7*th+it.s*3));
+    if(fr<.24)return[rimCh(th+it.rot),mix(c,WH,.45)];
+    return[fr<.6?"o":"%",mix(mix(c,WH,.3*(1-r)),BK,.12)];
+  },
+  hortensia(x,y,r,th,it){
+    const p=it.p,rr=p.cono?Math.hypot(x*1.3,(y+.2)*.8):r;
+    const e=.85+.15*(.5+.5*Math.sin(5*th+it.s)*Math.cos(3*th));
+    if(rr>e)return null;
+    const q=hash(x*7,y*5,it.s);if(p.sp&&hash(x*9,y*7,it.s+1)<p.sp)return null;
+    const cs=p.ch||"**+++xxooo.",ch=cs[Math.floor(q*cs.length)];
+    let col=mix(it.c,it.c2,.5+.5*Math.sin(x*2.6+it.s)*Math.cos(y*3.1));
+    const L=(-x-y)*.35;col=L>0?mix(col,WH,L):mix(col,BK,-L*.8);
+    return[ch,col];
+  },
+  tulipan(x,y,r,th,it){
+    if(y>.55||y<-1.05)return null;
+    const w=y>0?.62*Math.sqrt(Math.max(0,1-(y/.55)**2)):.62*(1+.06*y);
+    if(Math.abs(x)>w)return null;
+    const u=x/w,top=-(.78+.22*Math.cos(3*PI*u))*.95;
+    if(y<top)return null;
+    let col=mix(it.c,BK,.32*Math.max(0,y+.3));
+    if(Math.abs(u+.2)<.15)col=mix(col,WH,.3);
+    if(y<top+.12)return[dirCh(it.rot),mix(it.c,WH,.4)];
+    if(Math.abs(Math.abs(u)-.38)<.09||Math.abs(u)>.85)return[u<0?"(":")",mix(col,BK,.12)];
+    return["%",col];
+  },
+  espiga(x,y,r,th,it){
+    const p=it.p,L=p.len||2.6,t=-y/L;if(t<-.03||t>1)return null;
+    const k=Math.round(-y*it.Rc),odd=k%2!==0;
+    let w=(p.w||.34)*(1-(p.taper??.55)*t);if(p.alt)w*=odd?1:.72;
+    const cx=p.zig?(odd?1:-1)*w*.35:0;
+    if(Math.abs(x-cx)>w)return null;
+    const q=hash(x*9,k,it.s),cs=p.ch||"oo;:*";
+    let col=mix(mix(it.c,BK,.25*(1-t)),WH,.3*t);
+    if(p.bud&&t>.8)col=mix(col,[120,200,110],.5);
+    if(p.tip&&Math.abs(x-cx)>w*.65)col=mix(col,WH,.5);
+    if(p.spots&&q<.12)return[".",mix(it.c,BK,.5)];
+    if(p.edge&&Math.abs(x-cx)>w-.09)return[x<cx?"(":")",mix(col,WH,.15)];
+    return[cs[Math.floor(q*cs.length)],q<.3?mix(col,WH,.15):col];
+  },
+  trompeta(x,y,r,th,it){
+    const p=it.p,rot=it.rot,c=it.c;
+    if(p.corona){if(r<.4){if(r>.32)return[rimCh(th+rot),mix(it.c2,WH,.25)];return[r<.13?"@":hash(x*9,y*9,it.s)<.5?"o":"%",mix(it.c2,BK,.15*(1-r))];}}
+    else{
+      for(let k=0;k<6;k++){const a=k*TAU/6+it.s+PI/6,ex=Math.cos(a)*.62,ey=Math.sin(a)*.62;
+        if(Math.hypot(x-ex,y-ey)<.085)return["o",[200,105,45]];
+        if(r>.16&&r<.6&&seg(x,y,0,0,ex,ey)<.035)return[":",[215,235,150]];}
+      if(r<.16)return["*",[220,240,160]];}
+    const f=Math.abs(Math.cos(3*(th-it.s))),R=p.round?.4+.6*Math.pow(f,.55):.3+.7*Math.pow(f,1.3);
+    if(r>R)return null;
+    let col=c;if(r<.32&&!p.corona)col=mix(c,[235,245,170],.5*(1-r/.32));
+    if(p.spots&&r>.25&&r<.75&&hash(x*8,y*8,it.s)<.14)return[".",it.c2];
+    if(p.stripes&&r>.2&&r<.6&&hash(x*9,y*7,it.s)<.16)return[",",[120,40,60]];
+    if(r>R-.1)return[rimCh(th+rot),mix(col,WH,.3)];
+    if(f>.96)return[dirCh(th+rot),mix(col,WH,.2)];
+    return[f>.6?"%":"o",mix(col,BK,.15*(1-f))];
+  },
+  espata(x,y,r,th,it){
+    const p=it.p,c=it.c;
+    if(p.kind==="anturio"){
+      if(seg(x,y,0,-.15,.42,-.95)<.08)return["o",mix(it.c2,WH,.2)];
+      const X=x*1.15,Y=-y*1.15+.15,h=(X*X+Y*Y-1)**3-X*X*Y**3;if(h>0)return null;
+      if(h>-.05)return[rimCh(th+it.rot),mix(c,WH,.35)];
+      const va=Math.atan2(y+.6,x);if(frac(va*3.5)<.1)return[dirCh(va+it.rot),mix(c,BK,.22)];
+      const L=(-x-y)*.3;return["%",L>0?mix(c,WH,L):mix(c,BK,-L)];}
+    if(y>.75||y<-1.3)return null;
+    const t=(.75-y)/1.9,w=.1+.55*Math.pow(Math.max(0,t),1.3);
+    if(Math.abs(x)>w)return null;
+    const u=x/w,top=-.78-.32*u-(u>.55?(u-.55)*.9:0);
+    if(y<top)return null;
+    if(y<top+.14)return[u>.2?"/":"_",mix(c,WH,.4)];
+    if(y<top+.45&&Math.abs(x-.02)<.07)return["|",it.c2];
+    if(y<top+.3)return[".",mix(c,BK,.4)];
+    if(Math.abs(u)>.8)return[u<0?"(":")",mix(c,BK,.1)];
+    if(Math.abs(u+.3)<.15)return[":",mix(c,WH,.3)];
+    return["%",mix(c,BK,.25*Math.max(0,y+.2))];
+  },
+  orquidea(x,y,r,th,it){
+    const p=it.p,k=p.kind||"phal",c=it.c,c2=it.c2;let h;
+    if(k==="phal"||k==="vainilla"){
+      const nar=k==="vainilla"?.55:1;
+      if(r<.12)return["@",mix(c,WH,.5)];
+      if(h=pet(x,y,PI/2,.33,.3,.24))return h.q>.6?[rimCh(th+it.rot),mix(c2,WH,.2)]:[hash(x*9,y*9,it.s)<.3?".":"%",mix(c2,BK,.15)];
+      for(const a of[-.22,PI+.22])if(h=pet(x,y,a,.47,.5,.38*nar))return petCell(h,a,it,c,th);
+      if(h=pet(x,y,-PI/2,.45,.45,.2*nar))return petCell(h,-PI/2,it,c,th);
+      for(const a of[PI/2-.65,PI/2+.65])if(h=pet(x,y,a,.45,.42,.18*nar))return petCell(h,a,it,mix(c,BK,.08),th);
+      return null;}
+    if(k==="tigridia"){
+      if(r<.3){const q=hash(x*9,y*9,it.s);return[q<.45?".":"o",q<.45?[170,30,50]:mix(c2,WH,.1)];}
+      for(const a of[-PI/2,PI/6,5*PI/6])if(h=pet(x,y,a,.5,.55,.45))return petCell(h,a,it,c,th);
+      return null;}
+    if(k==="iris"){
+      for(const a of[PI/2,PI/2-1.1,PI/2+1.1])if(h=pet(x,y,a,.45,.5,.3)){if(Math.abs(h.v)<.2&&h.u<.2)return["%",[255,214,80]];return petCell(h,a,it,c,th);}
+      for(const a of[-PI/2,-PI/2-.7,-PI/2+.7])if(h=pet(x,y,a,.35,.38,.18))return petCell(h,a,it,mix(c,WH,.2),th);
+      return null;}
+    if(r<.1)return["@",[255,220,60]];
+    const face=k==="pensamiento";
+    for(const[a,d,L,W]of[[PI/2,.4,.45,.5],[.3,.38,.42,.38],[PI-.3,.38,.42,.38],[-PI/2+.5,.4,.42,.4],[-PI/2-.5,.4,.42,.4]])
+      if(h=pet(x,y,a,d,L,W)){
+        if(face&&y>-.15&&r<.6&&h.q<.75)return[Math.abs(h.v)<.15?dirCh(a+it.rot):"%",c2];
+        if(!face&&r<.42&&Math.abs(h.v)<.1)return[dirCh(a+it.rot),mix(WH,c,.3)];
+        return petCell(h,a,it,a<0?mix(c,WH,.12):c,th);}
+    return null;
+  },
+  anchos(x,y,r,th,it){
+    const p=it.p,n=p.n||5,c=it.c;let h;
+    if(p.center==="dark"){if(r<.22)return[hash(x*9,y*9,it.s)<.5?"@":"#",[95,75,125]];if(r<.32&&hash(x*11,y*11,it.s)<.55)return[".",[80,60,100]];}
+    else if(p.center==="stamen"){if(seg(x,y,0,0,.55,-.95)<.06)return[dirCh(-1.05+it.rot),[255,230,150]];if(Math.hypot(x-.55,y+.95)<.13)return["o",[255,200,60]];if(r<.2)return["@",mix(c,BK,.45)];}
+    else if(p.center==="cone"){if(r<.2)return["%",[215,220,130]];}
+    else if(p.center!=="none"){if(r<.14)return["*",[255,220,90]];}
+    if(p.fused){const g=Math.cos(n*(th-it.s)),R=.86+.14*g;if(r>R)return null;
+      if(r>R-.1)return[rimCh(th+it.rot),mix(c,WH,.3)];
+      if(g>.96)return[dirCh(th+it.rot),mix(c,BK,.35)];
+      return[r<.35?"%":"o",mix(c,BK,r<.35?.3:.05)];}
+    if(p.point){if(r<.16)return["#",[230,210,90]];
+      for(const[off,L,W]of[[PI/8,.62,.24],[0,1,.3]])for(let i=0;i<8;i++){const a=i*TAU/8+off+it.s;
+        if(h=leaf(x,y,a,L,W)){const col=mix(c,WH,.5*(1-h.u));
+          if(Math.abs(h.v)<.22)return[dirCh(a+it.rot),mix(col,WH,.2)];
+          if(Math.abs(h.v)>.75)return[rimCh(th+it.rot),mix(col,WH,.3)];
+          return["%",col];}}
+      return null;}
+    const W=p.w||Math.min(.55,1.9/n),d=p.d||.45,L=p.L||.52;
+    for(let i=0;i<n;i++){const a=i*TAU/n+it.s;let hx=x,hy=y;
+      if(p.pin){hx-=Math.cos(a+PI/2)*.16;hy-=Math.sin(a+PI/2)*.16;}
+      if(h=pet(hx,hy,a+(p.pin?.35:0),d,L,W)){
+        if(p.notch&&h.u>.72&&Math.abs(h.v)<.22)return null;
+        if(p.spots&&i===0&&h.u<.2&&hash(x*9,y*9,it.s)<.45)return[".",mix(c,BK,.5)];
+        return petCell(h,a,it,p.yc?mix(c,[255,214,90],.55*(1-(h.u+1)/2)):c,th);}}
+    return null;
+  },
+  estrella(x,y,r,th,it){
+    const c=it.c;let h;
+    if(r<.14){const q=hash(x*9,y*9,it.s);return[q<.5?"o":"*",q<.5?[230,200,60]:[160,200,80]];}
+    for(const[off,L,W,k]of[[PI/6,.62,.32,1],[0,1.02,.36,0]])for(let i=0;i<6;i++){const a=i*TAU/6+off+it.s;
+      if(h=leaf(x,y,a,L,W)){const cc=k?mix(c,WH,.1):mix(c,BK,.06);
+        if(Math.abs(h.v)<.18)return[dirCh(a+it.rot),mix(cc,BK,.25)];
+        if(Math.abs(h.v)>.8)return[rimCh(th+it.rot),mix(cc,WH,.3)];
+        if(frac(h.u*4+Math.abs(h.v)*1.5)<.14)return[dirCh(a+it.rot+(h.v>0?.8:-.8)),mix(cc,BK,.2)];
+        return["%",cc];}}
+    return null;
+  },
+  bugambilia(x,y,r,th,it){
+    if(r>.8+.2*Math.sin(4*th+it.s))return null;
+    const q=hash(x*8,y*6,it.s);if(q>.7)return null;
+    if(q<.08)return[".",[255,250,230]];
+    return[q<.3?"v":q<.5?"^":q<.65?"<":">",mix(it.c,q<.4?WH:BK,.15)];
+  },
+  campanas(x,y,r,th,it){
+    const p=it.p,k=p.kind,c=it.c,G=[110,200,120];
+    if(k==="racimo"){const e=.85+.15*Math.sin(5*th+it.s);if(r>e)return null;const q=hash(x*7,y*5,it.s);if(q>.72)return null;
+      return[q<.25?"u":q<.45?"o":q<.6?"v":".",mix(c,q<.3?WH:BK,.15)];}
+    if(k==="campanula"){
+      for(let i=0;i<4;i++){const s=i%2?1:-1,by=-.3-i*.45,bx=s*.3,o=bell((x-bx)/(1-i*.1),(y-by)/(1-i*.1),1,mix(c,WH,i*.08));if(o)return o;
+        if(seg(x,y,0,by+.1,bx*.6,by+.05)<.04)return[s>0?"/":"\\",G];}
+      if(Math.abs(x)<.04&&y<0&&y>-1.8)return[":",G];
+      return null;}
+    // arco que cuelga (lirio de los valles y fucsia)
+    const P=s=>{const v=1-s;return[2*v*s*0+s*s*.9,2*v*s*-1.3+s*s*-1.0]};
+    if(k==="fucsia"){
+      for(const s of[.62,.97]){const[px,py]=P(s),bx=px,by=py+.25;
+        if(seg(x,y,bx,by-.12,bx-.3,by+.12)<.05||seg(x,y,bx,by-.12,bx+.3,by+.12)<.05)return[x<bx?"/":"\\",c];
+        const o=bell((x-bx)/1.1,(y-by-.25)/1.1,0,it.c2);if(o)return o;
+        if(seg(x,y,bx,by+.45,bx,by+.75)<.03)return["|",mix(c,WH,.3)];
+        if(Math.hypot(x-bx,y-by-.8)<.06)return["o",c];
+        if(seg(x,y,px,py,bx,by-.12)<.03)return["|",G];}}
+    else{for(const s of[.45,.6,.75,.9]){const[px,py]=P(s),o=bell(x-px,y-py-.28,0,c);if(o)return o;if(seg(x,y,px,py,px,py+.1)<.03)return["'",G];}}
+    for(let i=0;i<12;i++){const[ax,ay]=P(i/12),[bx2,by2]=P((i+1)/12);if(seg(x,y,ax,ay,bx2,by2)<.035)return[dirCh(Math.atan2(by2-ay,bx2-ax)+it.rot),G];}
+    return null;
+  },
+  ave(x,y,r,th,it){
+    const s=it.side;x*=s;const c=it.c;
+    if(x>-.15&&x<1.25){const t=(x+.15)/1.4,yc=-.05-.05*t,h=.14*(1-t*.85);
+      if(Math.abs(y-yc)<h)return[Math.abs(y-yc)>h-.06?(y<yc?"_":"="):"=",y<yc?[180,100,170]:[100,170,120]];}
+    if(seg(x,y,.45,-.12,.95,-.5)<.05)return[s>0?"/":"\\",[90,130,255]];
+    for(const[ax,ay,bx,by]of[[.35,-.12,.18,-1],[.48,-.14,.55,-1.08],[.58,-.12,.92,-.85],[.42,-.13,.35,-.95]]){
+      const d=seg(x,y,ax,ay,bx,by);if(d<.075)return[dirCh(Math.atan2(by-ay,(bx-ax)*s)+it.rot),mix(c,WH,d<.03?.3:0)];}
+    return null;
+  },
+  protea(x,y,r,th,it){
+    const c=it.c;
+    if(r<.5){const q=hash(x*9,y*9,it.s);return[q<.3?"*":q<.6?"%":"#",mix(mix([245,225,215],c,.35),WH,q*.3)];}
+    const f=Math.abs(Math.cos(7*(th-it.s))),R=.5+.5*Math.pow(f,1.4);if(r>R)return null;
+    if(r>R-.1)return[rimCh(th+it.rot),mix(c,WH,.4)];
+    return[dirCh(th+it.rot),mix(c,BK,.15*(1-f))];
+  },
+  heliconia(x,y,r,th,it){
+    const c=it.c,G=[110,190,110];let h;
+    if(y>.1||y<-2.4)return null;
+    for(let k=0;k<5;k++){const sd=k%2?1:-1,cy=-.2-k*.45,a=sd>0?-.55:PI+.55;
+      if(h=leaf(x,y-cy,a,.62-k*.06,.18)){if(h.v<-.55)return["_",[255,215,70]];if(h.v>.6)return["~",G];return[Math.abs(h.v)<.2?dirCh(a+it.rot):"%",mix(c,BK,.08*k)];}}
+    if(Math.abs(x)<.05&&y>-2.2)return[":",G];
+    return null;
+  },
+  celosia(x,y,r,th,it){
+    const yy=y*1.4,rr=Math.hypot(x,yy);if(rr>.82+.18*Math.sin(6*th+it.s)*Math.cos(2*th))return null;
+    const v=Math.sin(x*9+Math.sin(y*6+it.s)*2.2)*Math.cos(y*7-x*2);
+    if(Math.abs(v)<.22)return["~",mix(it.c,WH,.35)];
+    return[v>0?"%":"#",mix(it.c,BK,.25*(1-rr))];
+  },
+  /* ---- rellenos y follajes ---- */
+  paniculata(x,y,r,th,it){
+    if(r>.75+.25*Math.sin(4*th+it.s)*Math.sin(2*th))return null;
+    const q=hash(x*8,y*6,it.s);if(q>.42)return null;
+    return[q<.12?"*":q<.24?"°":q<.34?".":"o",mix(mix(it.c,[232,228,255],.4),WH,q*2),.65+q];
+  },
+  limonium(x,y,r,th,it){
+    if(r>.8+.2*Math.sin(3*th+it.s))return null;
+    const q=hash(x*8,y*6,it.s);if(q>.55)return null;
+    return[q<.15?"*":q<.3?"°":q<.45?":":".",mix(it.c,WH,q*.6)];
+  },
+  cera(x,y,r,th,it){
+    if(r>.8+.2*Math.sin(3*th+it.s))return null;
+    const q=hash(x*7,y*5,it.s);if(q>.5)return null;
+    return[q<.3?"*":q<.4?"+":".",mix(it.c,WH,q)];
+  },
+  matricaria(x,y,r,th,it){
+    if(r>.85+.15*Math.sin(4*th+it.s))return null;
+    const gx=Math.round(x*2.2),gy=Math.round(y*3),q=hash(gx,gy,it.s);if(q>.62)return null;
+    const d=Math.hypot((x*2.2-gx+(q-.3)*.6)*1.2,(y*3-gy)*1.6);
+    if(d<.22)return["o",[255,210,60]];if(d<.55)return[d<.4?"*":".",mix(it.c,WH,.4)];return null;
+  },
+  solidago(x,y,r,th,it){
+    if(y>0||y<-1.9)return null;
+    const t=-y/1.9,cx=.45*t*t*it.side,w=.32*(1-.6*t);
+    if(Math.abs(x-cx)>w)return null;
+    const q=hash(x*9,y*it.Rc,it.s);if(q>.7)return null;
+    return[q<.25?",":q<.45?";":q<.6?":":".",mix(it.c,[255,236,130],q)];
+  },
+  cardo(x,y,r,th,it){
+    for(const[a,b]of[[0,-.3],[-.5,.1],[.45,.2]]){const d=Math.hypot(x-a,y-b)/.3;if(d<1)return[d>.75?"*":hash(x*9,y*9,it.s)<.5?"#":"%",mix(it.c,WH,d>.75?.3:0)];}
+    return null;
+  },
+  eucalipto(x,y,r,th,it){
+    for(const[a,b]of[[0,-.5],[-.55,.05],[.55,.15],[0,.45]]){const d=Math.hypot(x-a,y-b)/.38;
+      if(d<1)return[d>.65?(x<a?"(":")"):d<.3?"o":"·",mix(it.c,[205,232,218],1-d)];}
+    return null;
+  },
+  follaje(x,y,r,th,it){
+    const t=-y/1.7;if(t<0||t>1)return null;
+    const w=.42*Math.sin(PI*Math.pow(t,.8));if(Math.abs(x)>w)return null;
+    const g=mix([60,170,100],[140,235,160],t);
+    if(Math.abs(x)<.09)return[dirCh(-PI/2+it.rot),mix(g,WH,.25)];
+    if(Math.abs(x)>w-.12)return[x<0?"(":")",g];
+    return[x<0?"\\":"/",mix(g,BK,.2)];
+  },
+  helecho(x,y,r,th,it){
+    const t=-y/1.9;if(t<0||t>1)return null;
+    const w=.5*(1-t)*(.6+.4*Math.sin(PI*Math.min(1,t*3)));if(Math.abs(x)>w)return null;
+    const g=mix([50,150,90],[120,220,140],t);
+    if(Math.abs(x)<.06)return[dirCh(-PI/2+it.rot),mix(g,BK,.2)];
+    if(Math.round(-y*it.Rc)%2)return null;
+    return[Math.abs(x)>w-.1?(x<0?"<":">"):x<0?"\\":"/",g];
+  },
+  ruscus(x,y,r,th,it){
+    if(Math.abs(x)<.04&&y<0&&y>-1.9)return[dirCh(-PI/2+it.rot),[90,170,100]];
+    let h;for(let i=0;i<5;i++){const sd=i%2?1:-1,cy=-.3-i*.35;
+      if(h=pet(x,y-cy,sd>0?-.5:PI+.5,.22,.2,.1))return[h.q>.6?(sd>0?")":"("):"o",mix([70,170,100],[150,225,160],1-h.q)];}
+    return null;
+  },
+  pittosporum(x,y,r,th,it){
+    for(const[a,b]of[[0,-.45],[-.45,-.05],[.45,0],[0,.35],[-.25,.45]]){const d=Math.hypot((x-a)*1.1,y-b)/.3;
+      if(d<1)return[d>.72?(x<a?"(":")"):d<.35?"O":"o",d>.72?[235,245,225]:mix([60,150,90],[110,200,120],1-d)];}
+    return null;
+  },
+  monstera(x,y,r,th,it){
+    const yy=y+.1,rr=Math.hypot(x,yy*1.15);if(rr>1)return null;
+    if(yy>.75&&Math.abs(x)<.15)return null;
+    const a=Math.atan2(yy,x);if(rr>.5&&frac(a*7/TAU+it.s)<.09)return null;
+    for(const s of[-1,1])for(const b of[-.35,.1])if(Math.hypot(x-s*.32,yy-b)<.1)return null;
+    if(Math.abs(x)<.05)return["|",[110,200,120]];
+    if(rr>.92)return[rimCh(Math.atan2(y,x)+it.rot),[90,190,110]];
+    return[x<0?"\\":"/",mix([40,130,80],[80,180,110],1-rr)];
+  },
+  palma(x,y,r,th,it){
+    if(y>.05||r>1)return null;
+    const a=Math.atan2(y,x),sg=frac((a+PI)*9/PI);
+    if(r>.85&&sg<.25)return null;
+    if(sg<.12||sg>.88)return[dirCh(a+it.rot),[130,220,140]];
+    return[":",mix([50,150,90],[100,200,120],r)];
+  },
+  algodon(x,y,r,th,it){
+    for(const[a,b]of[[0,-.35],[-.4,.1],[.42,.15]]){const d=Math.hypot(x-a,y-b)/.3;
+      if(d<1){const q=hash(x*9,y*9,it.s);return d>.8?[q<.5?"<":">",[160,120,90]]:[q<.5?"@":"o",[250,248,245]];}}
+    return null;
+  },
+  pino(x,y,r,th,it){
+    const t=-y/1.8;if(t<0||t>1)return null;const w=.42*(1-t*.6);if(Math.abs(x)>w)return null;
+    if(Math.abs(x)<.05)return[":",[150,115,85]];
+    const q=hash(x*9,y*it.Rc,it.s);if(q>.7)return null;
+    return[x<0?"\\":"/",mix([40,120,90],[90,170,140],q)];
+  }
+};
+// formas de frente (se ven como círculo achatado) y caja que ocupa cada forma
+const FRONT=new Set(["rosa","gerbera","margarita","girasol","peonia","hortensia","paniculata","limonium","eucalipto","trompeta","anchos","orquidea","estrella","bugambilia","protea","celosia","cera","matricaria","cardo","pittosporum","algodon"]);
+const BOX={espiga:[-.75,.75,-3,.15],solidago:[-1,1,-2,.1],follaje:[-.5,.5,-1.8,.1],helecho:[-.6,.6,-2,.1],ruscus:[-.6,.6,-2,.1],pino:[-.5,.5,-1.9,.1],
+  tulipan:[-.7,.7,-1.1,.6],espata:[-1.2,1.2,-1.35,.8],ave:[-1.3,1.3,-1.15,.25],heliconia:[-.85,.85,-2.45,.15],campanas:[-1,1.1,-2,1.1],palma:[-1.05,1.05,-1.05,.1]};
+
+/* ================= colores ================= */
+const COL={rojo:"#ff3b5c",rosa:"#ff8fc0",fucsia:"#ff3b8d",blanco:"#fff4f8",crema:"#fff0cf",amarillo:"#ffd23f",naranja:"#ff8c42",durazno:"#ffb38a",coral:"#ff7a6b",
+  lila:"#c9a7ff",morado:"#9b7bff",azul:"#6c8cff",celeste:"#8fd0ff",lima:"#c3ec7f",vino:"#d0306b",negro:"#8a4fb0",salvia:"#9fd1b4",dorado:"#e8c060",verde:"#5fd38d",oscuro:"#4a2a6a"};
+const ARCOIRIS=["rojo","naranja","amarillo","rosa","morado","azul","blanco"];
+
+/* ================= catálogo de flores =================
+   k: clave · pl: nombre del ramo · n: nombres que se reconocen (| separa) · sh: forma · c: colores
+   st: estilo de complementos · w: flores secundarias [clave, cantidad, color] · sz: L grande, M mediana, S chica, E espiga, X relleno · p: ajustes de la forma */
+const SPK={lavanda:{len:2.6,w:.34,alt:1,ch:"oo;:*"},gladiola:{len:2.9,w:.62,zig:1,edge:1,bud:1,taper:.6,ch:"o@%o~"},perrito:{len:2.3,w:.46,taper:.65,edge:1,bud:1,ch:"oO@v"},
+  delphinium:{len:2.8,w:.55,alt:1,ch:"*o*+",bud:1},jacinto:{len:1.7,w:.52,taper:.45,ch:"*x+*"},nardo:{len:2.4,w:.45,alt:1,ch:"*.*o",bud:1},
+  lupino:{len:2.2,w:.48,taper:.75,tip:1,ch:"nou^"},dedalera:{len:2.4,w:.5,edge:1,spots:1,ch:"oO@"},salvia:{len:2,w:.3,alt:1,ch:"v<>v"},trigo:{len:1.4,w:.24,taper:.4,ch:"vVwv"}};
+const F=(k,pl,n,sh,c,st,w,sz,p)=>({k,pl,n,sh,c,st,w:w||[],sz,p:p||{}});
+const FLORES=[
+  F("rosa","rosas","rosa|rosas|rose|roses|rosa de jardin|rosas de jardin|rosal|rosales","rosa","rojo rosa blanco amarillo durazno lila","romantico",[["alstroemeria",3]],"M"),
+  F("peonia","peonías","peonia|peonias|peony|peonies","peonia","rosa blanco coral rojo","romantico",[["rosa",3,"blanco"]],"L"),
+  F("hortensia","hortensias","hortensia|hortensias|hydrangea|hydrangeas","hortensia","azul lila rosa blanco lima","jardin",[["rosa",3,"blanco"],["perrito",2]],"L"),
+  F("gerbera","gerberas","gerbera|gerberas","gerbera","rosa naranja amarillo rojo blanco fucsia","alegre",[["alstroemeria",3]],"M"),
+  F("girasol","girasoles","girasol|girasoles|sunflower|sunflowers","girasol","amarillo","campestre",[["rosa",3],["clavel",2]],"L"),
+  F("tulipan","tulipanes","tulipan|tulipanes|tulip|tulips","tulipan","rojo rosa morado amarillo blanco","primavera",[["margarita",3,"blanco"]],"M"),
+  F("margarita","margaritas","margarita|margaritas|daisy|daisies","margarita","blanco","silvestre",[["lavanda",4]],"S",{n:14}),
+  F("lavanda","lavanda","lavanda|lavandas|lavender|espliego","espiga","morado lila","silvestre",[["margarita",3,"blanco"]],"E",SPK.lavanda),
+  F("lirio","lirios","lirio|lirios|lily|lilies|lilium","trompeta","blanco rosa naranja amarillo","elegante",[["hortensia",2,"blanco"],["alstroemeria",3]],"M"),
+  F("azucena","azucenas","azucena|azucenas|lirio oriental|lirios orientales|stargazer","trompeta","blanco rosa","elegante",[["rosa",3,"blanco"]],"M",{spots:1,c2:"vino"}),
+  F("alcatraz","alcatraces","alcatraz|alcatraces|cala|calas|calla|callas|cartucho|cartuchos","espata","blanco morado amarillo vino","elegante",[["rosa",3,"blanco"]],"M",{kind:"cala",c2:"amarillo"}),
+  F("orquidea","orquídeas","orquidea|orquideas|orchid|orchids|phalaenopsis","orquidea","blanco morado rosa fucsia amarillo","tropical",[["rosa",2,"blanco"]],"M",{kind:"phal",c2:"fucsia"}),
+  F("clavel","claveles","clavel|claveles|clavelito|clavelitos|carnation|carnations|dianthus","peonia","rojo rosa blanco fucsia durazno","romantico",[["rosa",3]],"S",{serr:1}),
+  F("crisantemo","crisantemos","crisantemo|crisantemos|mum|mums|pompon|pompones|chrysanthemum","margarita","amarillo blanco lila naranja","campestre",[["girasol",2]],"M",{n:30}),
+  F("dalia","dalias","dalia|dalias|dahlia|dahlias|xicamiti","peonia","rojo rosa naranja amarillo fucsia","jardin",[["rosa",3]],"L",{dalia:1}),
+  F("gladiola","gladiolas","gladiola|gladiolas|gladiolo|gladiolos","espiga","rojo rosa blanco amarillo durazno","elegante",[["rosa",3]],"E",SPK.gladiola),
+  F("alstroemeria","alstroemerias","alstroemeria|alstroemerias|astromelia|astromelias|astroemeria|lirio peruano","trompeta","rosa lila naranja amarillo","alegre",[["rosa",3]],"S",{round:1,stripes:1}),
+  F("lisianthus","lisianthus","lisianthus|eustoma","rosa","blanco lila morado rosa","romantico",[["rosa",3]],"S",{soft:1}),
+  F("ranunculo","ranúnculos","ranunculo|ranunculos|ranunculus","rosa","blanco rosa naranja rojo amarillo","jardin",[["anemona",3]],"M",{tight:1}),
+  F("anemona","anémonas","anemona|anemonas|anemone|anemones","anchos","blanco rojo morado fucsia","jardin",[["ranunculo",3]],"M",{n:6,center:"dark"}),
+  F("perrito","perritos","perrito|perritos|boca de dragon|bocas de dragon|snapdragon|antirrhinum","espiga","rosa blanco amarillo durazno","jardin",[["hortensia",2]],"E",SPK.perrito),
+  F("delphinium","delphinium","delphinium|delfinio|delfinios|espuela de caballero|espuelas de caballero","espiga","azul morado blanco","jardin",[["rosa",3,"blanco"]],"E",SPK.delphinium),
+  F("jacinto","jacintos","jacinto|jacintos|hyacinth|hyacinths","espiga","azul morado rosa blanco","primavera",[["tulipan",3]],"E",SPK.jacinto),
+  F("narciso","narcisos","narciso|narcisos|daffodil|daffodils|junquillo|junquillos","trompeta","amarillo blanco","primavera",[["tulipan",3]],"M",{corona:1,round:1,c2:"naranja"}),
+  F("amarilis","amarilis","amarilis|amaryllis|amarylis","trompeta","rojo blanco rosa","navidad",[],"L",{round:1}),
+  F("anturio","anturios","anturio|anturios|anthurium","espata","rojo rosa blanco","tropical",[["orquidea",2,"blanco"]],"M",{kind:"anturio",c2:"amarillo"}),
+  F("ave","aves del paraíso","ave del paraiso|aves del paraiso|ave de paraiso|strelitzia|flor de ave","ave","naranja","tropical",[["anturio",2]],"L"),
+  F("protea","proteas","protea|proteas","protea","rosa crema","boho",[["rosa",3,"blanco"]],"L"),
+  F("camelia","camelias","camelia|camelias|camellia","rosa","rojo rosa blanco","elegante",[],"M",{open:1}),
+  F("gardenia","gardenias","gardenia|gardenias","rosa","blanco","elegante",[["jazmin",4,"blanco"]],"M",{soft:1}),
+  // mexicanas
+  F("cempasuchil","cempasúchil","cempasuchil|cempasuchiles|cempoalxochitl|cempaxochitl|flor de muerto|flores de muerto|marigold","peonia","naranja amarillo","muertos",[["terciopelo",3]],"M",{dense:1}),
+  F("paniculata","nube","nube|nubes|paniculata|gypsophila|gipsofila|velo de novia|babys breath|baby breath","paniculata","blanco","romantico",[["rosa",3]],"X"),
+  F("terciopelo","terciopelos","terciopelo|terciopelos|mano de leon|cresta de gallo|celosia","celosia","fucsia morado rojo","muertos",[["cempasuchil",3]],"M"),
+  F("nochebuena","nochebuenas","nochebuena|nochebuenas|flor de pascua|flores de pascua|cuetlaxochitl|poinsettia","estrella","rojo blanco rosa","navidad",[],"L"),
+  F("nardo","nardos","nardo|nardos|omixochitl|flor de hueso|tuberosa|tuberosas|vara de san jose","espiga","blanco","elegante",[["rosa",3,"blanco"]],"E",SPK.nardo),
+  F("tigridia","tigridias","tigridia|tigridias|oceloxochitl|flor de tigre|flor de jaguar","orquidea","rojo amarillo fucsia naranja","tropical",[],"M",{kind:"tigridia",c2:"amarillo"}),
+  F("magnolia","magnolias","magnolia|magnolias|yoloxochitl","anchos","blanco rosa","elegante",[],"L",{n:6,w:.4,center:"cone"}),
+  F("vainilla","orquídeas de vainilla","vainilla|orquidea de vainilla|orquideas de vainilla|laelia|laelias","orquidea","crema lila","tropical",[["orquidea",2]],"M",{kind:"vainilla",c2:"amarillo"}),
+  F("bugambilia","bugambilias","bugambilia|bugambilias|buganvilia|buganvilias|bougainvillea","bugambilia","fucsia morado naranja blanco","tropical",[],"L"),
+  F("jacaranda","jacarandas","jacaranda|jacarandas","campanas","lila morado","primavera",[],"L",{kind:"racimo"}),
+  F("plumeria","flores de mayo","flor de mayo|flores de mayo|plumeria|plumerias|cacaloxochitl|cacalosuchil|frangipani","anchos","blanco rosa amarillo","tropical",[],"M",{n:5,pin:1,yc:1,center:"none"}),
+  F("hibisco","hibiscos","hibisco|hibiscos|hibiscus|rosa de china|obelisco|obeliscos|flor de jamaica","anchos","rojo rosa amarillo naranja","tropical",[],"L",{n:5,w:.5,center:"stamen"}),
+  // jardín y silvestres
+  F("amapola","amapolas","amapola|amapolas|poppy|poppies","anchos","rojo naranja blanco","silvestre",[],"M",{n:4,w:.62,center:"dark"}),
+  F("cosmos","cosmos","cosmos|mirasol|mirasoles","margarita","rosa blanco morado naranja","silvestre",[],"S",{n:8}),
+  F("zinnia","zinnias","zinnia|zinnias|zinia|zinias|cinia|cinias|mal de ojo","peonia","rojo naranja rosa amarillo","jardin",[],"M",{dalia:1}),
+  F("aster","ásteres","aster|asters|asteres","margarita","morado lila blanco rosa","jardin",[],"S",{n:26}),
+  F("equinacea","equináceas","equinacea|equinaceas|echinacea","girasol","rosa","silvestre",[],"M",{cone:1,n:14}),
+  F("rudbeckia","rudbeckias","rudbeckia|rudbeckias|ojo de poeta|susana de ojos negros|black eyed susan","girasol","amarillo","campestre",[],"M",{dark:1,n:14}),
+  F("calendula","caléndulas","calendula|calendulas|maravilla|maravillas|mercadela","gerbera","naranja amarillo","campestre",[],"M",{n:28,cc:"naranja",cd:"naranja"}),
+  F("dientedeleon","dientes de león","diente de leon|dientes de leon|dandelion","margarita","amarillo","silvestre",[],"S",{n:36,yel:1}),
+  F("pensamiento","pensamientos","pensamiento|pensamientos|viola|pansy|pansies","orquidea","morado amarillo blanco","jardin",[],"S",{kind:"pensamiento",c2:"oscuro"}),
+  F("violeta","violetas","violeta|violetas|violet|violets","orquidea","morado lila","jardin",[],"S",{kind:"violeta"}),
+  F("iris","iris","iris|lirio barbado|lirio morado|lirio azul","orquidea","morado azul amarillo","jardin",[],"M",{kind:"iris"}),
+  F("jazmin","jazmines","jazmin|jazmines|jasmine","anchos","blanco","romantico",[],"S",{n:5,pin:1}),
+  F("cerezo","flores de cerezo","flor de cerezo|flores de cerezo|cerezo|cerezos|sakura","anchos","rosa blanco","primavera",[],"S",{n:5,notch:1,w:.42}),
+  F("loto","lotos","loto|lotos|flor de loto|flores de loto|nenufar|nenufares|lirio de agua|lotus","anchos","rosa blanco","zen",[],"L",{point:1}),
+  F("azalea","azaleas","azalea|azaleas","anchos","rosa fucsia blanco","jardin",[],"M",{n:5,spots:1,w:.45}),
+  F("geranio","geranios","geranio|geranios|malvon|malvones|geranium","hortensia","rojo rosa blanco","jardin",[],"M",{ch:"o*o*.",sp:.15}),
+  F("lila","lilas","lila|lilas|lilac","hortensia","lila blanco morado","primavera",[],"M",{cono:1,ch:"+*x+."}),
+  F("agapando","agapandos","agapando|agapandos|agapanto|agapantos|lirio africano","hortensia","azul blanco","jardin",[],"M",{ch:"*",sp:.45}),
+  F("allium","alliums","allium|alliums|ajo ornamental","hortensia","morado lila","jardin",[],"M",{ch:"*+",sp:.35}),
+  F("verbena","verbenas","verbena|verbenas","hortensia","morado rosa rojo","jardin",[],"S",{ch:"*o.",sp:.25}),
+  F("lupino","lupinos","lupino|lupinos|altramuz|lupine|lupines","espiga","morado rosa amarillo","silvestre",[],"E",SPK.lupino),
+  F("dedalera","dedaleras","dedalera|dedaleras|digitalis|foxglove","espiga","rosa morado blanco","jardin",[],"E",SPK.dedalera),
+  F("salvia","salvias","salvia|salvias","espiga","morado azul rojo","silvestre",[],"E",SPK.salvia),
+  F("muguet","lirios de los valles","lirio de los valles|lirios de los valles|muguet|convalaria|lily of the valley","campanas","blanco","romantico",[],"S",{kind:"muguet"}),
+  F("campanula","campánulas","campanula|campanulas|campanilla|campanillas|bluebell|bluebells","campanas","azul lila","jardin",[],"M",{kind:"campanula"}),
+  F("fucsia","fucsias","fucsia|fucsias|aretillo|aretillos|fuchsia","campanas","fucsia","jardin",[],"M",{kind:"fucsia",c2:"morado"}),
+  F("petunia","petunias","petunia|petunias","anchos","morado rosa blanco","jardin",[],"S",{fused:1}),
+  F("aciano","acianos","aciano|acianos|azulejo|azulejos|cornflower","margarita","azul","silvestre",[],"S",{n:10,fr:1}),
+  F("crocus","azafranes","azafran|azafranes|crocus","tulipan","morado lila amarillo blanco","primavera",[],"S"),
+  F("arnica","árnicas","arnica|arnicas|acahual","margarita","amarillo","silvestre",[],"S",{n:16,yel:1}),
+  F("heliconia","heliconias","heliconia|heliconias|platanillo|platanillos","heliconia","rojo naranja","tropical",[],"L"),
+  // rellenos que también se pueden pedir como ramo
+  F("limonium","limonium","limonium|estatice|statice|siempreviva|siemprevivas","limonium","morado lila blanco","romantico",[["rosa",3,"blanco"]],"X"),
+  F("cera","flores de cera","flor de cera|flores de cera|waxflower","cera","rosa blanco","romantico",[["rosa",3]],"X"),
+  F("solidago","solidago","solidago|vara de oro","solidago","amarillo","campestre",[["girasol",2]],"X"),
+  F("matricaria","matricarias","matricaria|matricarias|margarita miniatura|margaritas miniatura|manzanilla|manzanillas|feverfew","matricaria","blanco","silvestre",[["margarita",2]],"X"),
+  F("cardo","cardos","cardo|cardos|thistle|eryngium","cardo","azul","boho",[["rosa",2,"blanco"]],"L"),
+  F("eucalipto","eucalipto","eucalipto|eucaliptos|eucalyptus","eucalipto","salvia","romantico",[["rosa",4,"blanco"]],"X"),
+  // solo complementos
+  F("follaje","follaje","","follaje","verde","",[],"X"),F("helecho","helechos","","helecho","verde","",[],"X"),F("ruscus","ruscus","","ruscus","verde","",[],"X"),
+  F("pittosporum","pittosporum","","pittosporum","verde","",[],"X"),F("monstera","monsteras","","monstera","verde","",[],"X"),F("palma","palmas","","palma","verde","",[],"X"),
+  F("trigo","trigo","","espiga","dorado","",[],"X",SPK.trigo),F("algodon","algodón","","algodon","blanco","",[],"X"),F("pino","pino","","pino","verde","",[],"X")
+];
+const FM={};for(const f of FLORES)FM[f.k]=f;
+const PEDIBLES=FLORES.filter(f=>f.n&&f.st);
+// complementos por estilo: [clave, cantidad, color, tamaño]
+const ST={
+  romantico:[["paniculata",5,"blanco",.55],["eucalipto",4,"salvia",.55]],
+  jardin:[["limonium",3,"lila",.5],["matricaria",3,"blanco",.55],["follaje",4,"verde",.75]],
+  silvestre:[["matricaria",4,"blanco",.55],["trigo",3,"dorado",.7],["cardo",2,"azul",.5],["follaje",3,"verde",.7]],
+  alegre:[["paniculata",5,"blanco",.55],["follaje",4,"verde",.75],["solidago",3,"amarillo",.6]],
+  campestre:[["eucalipto",4,"salvia",.6],["solidago",4,"amarillo",.65],["trigo",2,"dorado",.7]],
+  primavera:[["paniculata",5,"blanco",.55],["follaje",4,"verde",.8]],
+  tropical:[["monstera",3,"verde",.8],["palma",2,"verde",.8],["follaje",3,"verde",.75]],
+  elegante:[["eucalipto",3,"salvia",.55],["ruscus",3,"verde",.7],["cera",3,"blanco",.5]],
+  navidad:[["pino",4,"verde",.75],["algodon",3,"blanco",.55],["cera",3,"blanco",.5]],
+  muertos:[["paniculata",6,"blanco",.55],["helecho",3,"verde",.7]],
+  boho:[["eucalipto",4,"salvia",.6],["cardo",3,"azul",.5],["trigo",2,"dorado",.7]],
+  zen:[["helecho",3,"verde",.8],["monstera",1,"verde",.8],["paniculata",3,"blanco",.5]]
+};
+const SIZE={L:{n:5,sz:1.15},M:{n:7,sz:1},S:{n:11,sz:.72},E:{n:9,sz:.85},X:{n:8,sz:.95}};
+const EDGE=new Set(["follaje","helecho","ruscus","pino","palma","monstera","eucalipto","trigo","solidago"]);
+
+/* ================= reconocer lo que se escribe ================= */
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zñ\s]/g," ").replace(/\s+/g," ").trim();
+const NOMBRES=new Map(),UNA=[];
+for(const f of PEDIBLES)for(const nm of f.n.split("|")){const s=norm(nm);NOMBRES.set(s,f.k);if(!s.includes(" "))UNA.push(s);}
+const AMBIG=new Set(["rosa","rosas","lila","lilas","fucsia","fucsias","violeta","violetas"]);
+const STOP=new Set(["ramo","ramos","flor","flores","para","amor","quiero","unas","unos","color","colores","bonito","bonita","bonitas","grande","mucho","muchas","muchos","porfa","favor"]);
+const CW=[["roj","rojo"],["rosad","rosa"],["rosit","rosa"],["rosa","rosa"],["blanc","blanco"],["amarill","amarillo"],["naranj","naranja"],["anaranj","naranja"],["morad","morado"],["purpur","morado"],
+  ["lila","lila"],["violeta","morado"],["azul","azul"],["celest","celeste"],["fucsia","fucsia"],["fiusha","fucsia"],["durazn","durazno"],["melocot","durazno"],["coral","coral"],["salmon","coral"],
+  ["crema","crema"],["marfil","crema"],["verde","lima"],["vino","vino"],["guinda","vino"],["burdeo","vino"],["negr","negro"],["dorad","amarillo"],["multicolor","multi"],["arcoiris","multi"]];
+const colorDe=w=>{for(const[s,c]of CW)if(w.startsWith(s)&&w.length<=s.length+3)return c;return null;};
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j;}return d[a.length][b.length];}
+function reconocer(txt){
+  const tk=norm(txt).split(" ").filter(Boolean),rec=[];
+  for(let i=0;i<tk.length;){
+    let hit=null;
+    for(let L=Math.min(5,tk.length-i);L>=1&&!hit;L--){const ph=tk.slice(i,i+L).join(" ");if(NOMBRES.has(ph))hit={t:"f",k:NOMBRES.get(ph),i,L,ph};}
+    if(hit){const prev=rec[rec.length-1];
+      if(AMBIG.has(hit.ph)&&hit.L===1&&prev&&prev.i+prev.L===i&&(prev.t!=="x"))rec.push({t:"c",c:colorDe(hit.ph),i,L:1});
+      else if(AMBIG.has(hit.ph)&&i>0&&tk[i-1]==="color")rec.push({t:"c",c:colorDe(hit.ph),i,L:1});
+      else rec.push(hit);
+      i+=hit.L;continue;}
+    const w=tk[i],c=colorDe(w);
+    if(c){rec.push({t:"c",c,i,L:1});i++;continue;}
+    if(w.length>=4&&!STOP.has(w)){let best=null,bd=9;for(const u of UNA){const d=lev(w,u);if(d<bd){bd=d;best=u;}}
+      if(best&&bd<=(w.length>=8?2:1)){rec.push({t:"f",k:NOMBRES.get(best),i,L:1,ph:best});i++;continue;}}
+    rec.push({t:"x",i,L:1});i++;
+  }
+  const fl=[...new Set(rec.filter(r=>r.t==="f").map(r=>r.k))],cs=[...new Set(rec.filter(r=>r.t==="c"&&r.c).map(r=>r.c))];
+  return fl.length?{k:fl[0],k2:fl[1]||null,cols:cs}:null;
+}
+
+/* ================= armar el ramo (reglas tomadas de ramos de Pinterest) =================
+   - 1 a 3 tonos por ramo, a veces un solo color (tendencia monocromática)
+   - una flor principal al frente + una secundaria que combine + rellenos y follaje en las orillas */
+function paleta(f){const cs=f.c.split(" "),r=Math.random();if(cs.length===1)return cs;
+  const a=pick(cs);if(r<.45)return[a];const b=pick(cs.filter(x=>x!==a));if(r<.85||cs.length<3)return[a,b];return[a,b,pick(cs.filter(x=>x!==a&&x!==b))];}
+function armon(h,cols){const cs=h.c.split(" "),both=cs.filter(c=>cols.includes(c));if(both.length)return pick(both);if(cs.includes("blanco")&&Math.random()<.6)return"blanco";return pick(cs);}
+function receta(k,cols,k2){
+  const f=FM[k],S=SIZE[f.sz];
+  let pal=cols&&cols.length?cols.flatMap(c=>c==="multi"?ARCOIRIS:[c]):paleta(f);
+  const g=[{t:k,n:S.n,sz:S.sz,cols:pal,main:1}];
+  const sec=[...(k2?[[k2,4]]:[]),...f.w].filter((v,i,a)=>v[0]!==k&&FM[v[0]]&&a.findIndex(z=>z[0]===v[0])===i).slice(0,2);
+  for(const[s,n,cn]of sec){const h=FM[s];g.push({t:s,n,sz:SIZE[h.sz].sz*.78,cols:[cn||armon(h,pal)]});}
+  for(const[s,n,cn,sz]of ST[f.st]||ST.romantico)if(s!==k)g.push({t:s,n,sz,cols:[cn]});
+  return g;
+}
+
+/* ================= lienzo ================= */
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const glow=document.createElement("canvas"),gctx=glow.getContext("2d");
+let SX=1.75,W=0,H=0,DPR=1,FS=12,CW_=7,CH=14,AX=1.9,COLS=0,ROWS=0,stars=[],ramo=null;
+const FONT='"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;glow.width=Math.ceil(W/4);glow.height=Math.ceil(H/4);
+  FS=Math.max(8,Math.min(12,Math.round(Math.min(W/128,H/80))));
+  CW_=FS*.62;CH=FS*1.18;AX=CH/CW_;COLS=Math.floor(W/CW_);ROWS=Math.floor(H/CH);SX=W<H?1.1:1.75;
+  const n=Math.round(W*H/9000);stars=[];
+  for(let i=0;i<n;i++){const r=Math.random();
+    stars.push({x:Math.random()*W,y:Math.random()*H,ch:r<.55?".":r<.72?"·":r<.82?"+":r<.9?"*":r<.95?"o.o":"<3",
+      col:r>=.95?"#ff7eb6":r>=.82&&r<.9?"#fff3b0":(r>=.72&&r<.82)?pick(["#7fe0a0","#8fd8ff","#ffffff"]):"#e9e6ff",p:Math.random()*6.28,s:rnd(.6,2.2)});}
+}
+const RM=()=>W<H?.16:.15;
+
+function armar(tipo,groups){
+  const items=[],placed=[];
+  for(const g of groups){const f=FM[g.t];
+    for(let i=0;i<g.n;i++){
+      const sz=g.sz*rnd(.88,1.1),rad=RM()*sz,edge=EDGE.has(g.t);let pos=null;
+      for(let k=0;k<50&&!pos;k++){
+        const a=g.main?rnd(-.9,.9):edge?(Math.random()<.5?-1:1)*rnd(.55,1.3):rnd(-1.2,1.2),r=g.main?rnd(.42,.98):rnd(.4,1.08);
+        const X=Math.sin(a)*r*SX/AX,Y=Math.cos(a)*r;
+        if(placed.every(p=>Math.hypot(p.X-X,p.Y-Y)>(g.main&&p.main?.98:.45)*(p.rad+rad)))pos={a,r,X,Y};}
+      if(!pos){const a=rnd(-1.1,1.1),r=rnd(.45,1);pos={a,r,X:Math.sin(a)*r*SX/AX,Y:Math.cos(a)*r};}
+      placed.push({X:pos.X,Y:pos.Y,rad,main:!!g.main});
+      const cn=pick(g.cols),c=mix(hex(COL[cn]||COL.rosa),Math.random()<.5?WH:BK,Math.random()*.1),p=f.p;
+      items.push({t:g.t,f,p,sh:f.sh,c,c2:p.c2?hex(COL[p.c2]):mix(c,hex("#c9a7ff"),.55),
+        cc:hex(COL[p.cc]||"#d9c85a"),cd:hex(COL[p.cd]||"#a8642c"),n:p.n||(f.sh==="girasol"?24:f.sh==="margarita"?14:18+Math.floor(rnd(0,5))),
+        front:FRONT.has(f.sh)||(f.sh==="espata"&&p.kind==="anturio")||(f.sh==="campanas"&&p.kind==="racimo"),
+        up:f.sh==="tulipan"?.5:f.sh==="espata"&&p.kind!=="anturio"?.7:0,
+        s:rnd(0,100),side:Math.random()<.5?-1:1,sz,a:pos.a,r:pos.r,main:!!g.main,ph:rnd(0,6.28),sp:rnd(.5,.9),
+        delay:rnd(0,1.4)+(g.main?0:.5),leafAt:rnd(.3,.6),leafSide:Math.random()<.5?-1:1,
+        leaf:!!g.main&&f.sz!=="S"&&f.sz!=="X"&&f.sh!=="espiga"});
+    }}
+  items.sort((p,q)=>(p.main-q.main)||(q.r-p.r));
+  return{tipo,items,start:performance.now()};
+}
+
+/* ================= dibujar ================= */
+const STEM="#7fdc9a";
+function grid(){const m=new Map();return{set(x,y,ch,col,al=1){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=COLS||y>=ROWS||!ch||ch===" ")return;m.set(x+","+y,[ch,col,al]);},m};}
+const ease=x=>1-Math.pow(1-Math.min(Math.max(x,0),1),3);
+const prefersStill=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// pinta una forma completa alrededor de (tx,ty)
+function head(G,sh,tx,ty,R,rot,sq,it,al){
+  const fn=FL[sh],B=BOX[sh]||[-1.1,1.1,-1.1,1.1],cr=Math.cos(rot),sr=Math.sin(rot);
+  it.Rc=R;it.rot=rot;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const X of[B[0],B[1]])for(const Y of[B[2],B[3]]){const Xs=X*R,Ys=Y*R/sq,cx=tx+(Xs*cr-Ys*sr)*AX,cy=ty+Xs*sr+Ys*cr;
+    x0=Math.min(x0,cx);x1=Math.max(x1,cx);y0=Math.min(y0,cy);y1=Math.max(y1,cy);}
+  for(let cy=Math.floor(y0);cy<=Math.ceil(y1);cy++)for(let cx=Math.floor(x0);cx<=Math.ceil(x1);cx++){
+    const dx=(cx-tx)/AX,dy=cy-ty,x=(dx*cr+dy*sr)/R,y=(-dx*sr+dy*cr)*sq/R;
+    const o=fn(x,y,Math.hypot(x,y),Math.atan2(y,x),it);
+    if(o)G.set(cx,cy,o[0],rgb(o[1]),(o[2]??1)*al);
+  }
+}
+function drawRamo(G,now){
+  const R=ramo,el=(now-R.start)/1000,t=now/1000;
+  let Hs=Math.min(ROWS*.6,(COLS*.40)/(Math.sin(1.25)*1.05*SX));
+  const bx=COLS/2,by=ROWS*(W<H?.82:.86),msgRow=Math.ceil(topEl.getBoundingClientRect().bottom/CH);
+  Hs=Math.min(Hs,(by-msgRow-4)/(1.1+RM()*1.4)); // deja aire para el nombre del ramo (y el mensaje)
+  const Rm=Hs*RM(),ty=by-Math.max(3,Hs*.1);
+  const gb=ease(el/1.2),tips=[];
+  for(let i=-3;i<=3;i++)for(let y=0;y<=(by-ty)*gb;y+=1){const x=bx+i*(y/(by-ty))*.7;G.set(x,ty+y,i===0?"|":i<0?"/":"\\",STEM,.85);}
+  // 1) tallos y hojas
+  for(const it of R.items){
+    const g=ease((el-it.delay)/1.8);if(g<=0)continue;
+    const sw=prefersStill?0:Math.sin(t*it.sp+it.ph)*(1.2+it.r*1.6);
+    const tipx=bx+Math.sin(it.a)*it.r*Hs*SX+sw,tipy=ty-Math.cos(it.a)*it.r*Hs;
+    const c1x=bx+(tipx-bx)*.22+sw*.3,c1y=ty+(tipy-ty)*.62;
+    const steps=Math.ceil(Math.hypot(tipx-bx,(tipy-ty)*AX)*1.3);
+    let px=bx,py=ty,leaf=null;
+    for(let s=1;s<=steps*g;s++){const u=s/steps,v=1-u;
+      const x=v*v*bx+2*v*u*c1x+u*u*tipx,y=v*v*ty+2*v*u*c1y+u*u*tipy;
+      G.set(x,y,dirCh(Math.atan2(y-py,(x-px)/AX)),STEM,.8);
+      if(it.t==="eucalipto"&&s%5===0&&u>.3)G.set(x+(s%10?1.3:-1.3),y,s%10?")":"(",rgb(it.c),.95);
+      if(!leaf&&u>=it.leafAt&&it.leaf)leaf={x,y,ang:Math.atan2((x-px)/AX,-(y-py))};
+      px=x;py=y;}
+    if(leaf){const lg=ease((el-it.delay-1)/1.2);if(lg>0)head(G,"follaje",leaf.x,leaf.y,Rm*(it.sh==="tulipan"?.7:.5)*lg,leaf.ang+it.leafSide*.75,1,{s:it.s},.9);}
+    tips.push({it,g,tipx,tipy,sw});
+  }
+  // 2) flores encima
+  for(const{it,g,tipx,tipy,sw}of tips){
+    if(g<1)continue;
+    const b=ease((el-it.delay-1.8)/1.2);if(b<=0)continue;
+    if(b<.18){G.set(tipx,tipy,"*",rgb(it.c),1);continue;}
+    const Rf=Rm*it.sz*(.35+.65*b);
+    const rot=it.front?it.a*.6+sw*.02:it.a*.85+sw*.03,sq=it.front?1/(.62+.38*Math.cos(it.a)):1;
+    let hx=tipx,hy=tipy;
+    if(it.up){hx+=Math.sin(rot)*it.up*Rf*AX;hy-=Math.cos(rot)*it.up*Rf;}
+    head(G,it.sh,hx,hy,Rf,rot,sq,it,Math.min(1,b*1.3));
+  }
+  // moño
+  if(gb>.6)["_  _","(_\\/_)"," /\\ "].forEach((l,r)=>{for(let c=0;c<l.length;c++)G.set(bx-3+c+(r===0?1:0),ty-1+r,l[c],"#ff7eb6",1);});
+  // dedicatoria
+  const lab="~ un ramo hecho y diseñado con amor para ti ~",lb=ease((el-3.6)/1.5);
+  if(lb>0)for(let i=0;i<lab.length;i++)G.set(bx-lab.length/2+i,by+2,lab[i],"#ffffff",lb*.95);
+  // nombre del ramo justo encima de las flores
+  {
+    if(el>4.4&&R.ly==null){let m=1e9;for(const k of G.m.keys()){const y=+k.slice(k.indexOf(",")+1);if(y<m)m=y;}R.ly=Math.max(m-2,msgRow+1);}
+    if(R.ly!=null){const l2="~ ramo de "+FM[R.tipo].pl+" ~",a=ease((el-4.5)/1.5);
+      for(let i=0;i<l2.length;i++)G.set(bx-l2.length/2+i,R.ly,l2[i],"#ffffff",a*.95);}
+  }
+}
+function frame(now){
+  const t=now/1000;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);ctx.textBaseline="top";
+  ctx.font=`${FS}px ${FONT}`;
+  for(const s of stars){ctx.globalAlpha=prefersStill?.7:.25+.75*Math.max(0,Math.sin(t*s.s+s.p));ctx.fillStyle=s.col;ctx.fillText(s.ch,s.x,s.y);}
+  ctx.globalAlpha=1;
+  if(ramo){const G=grid();drawRamo(G,now);ctx.font=`600 ${FS}px ${FONT}`;
+    for(const[k,[ch,col,al]]of G.m){const i=k.indexOf(",");ctx.globalAlpha=al;ctx.fillStyle=col;ctx.fillText(ch,+k.slice(0,i)*CW_,+k.slice(i+1)*CH);}
+    ctx.globalAlpha=1;}
+  gctx.clearRect(0,0,glow.width,glow.height);gctx.drawImage(cv,0,0,glow.width,glow.height);
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation="lighter";ctx.globalAlpha=.6;
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(glow,0,0,cv.width,cv.height);
+  ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+
+/* ================= interacción ================= */
+const $=id=>document.getElementById(id);
+const intro=$("intro"),inp=$("inp"),topEl=$("top"),msg=$("msg"),again=$("again");
+function mostrar(tipo,azar,cols,k2){
+  ramo=armar(tipo,receta(tipo,cols,k2));ramo.azar=azar;
+  msg.textContent=azar?"No importa qué hagas, qué digas o qué escribas, siempre te mereces todo.":"te mereces más que el mundo entero, y este es mi primer paso para dártelo todo.\nTe amo, Fernanda";
+  msg.hidden=false;intro.classList.add("off");inp.blur();
+  topEl.classList.add("on");setTimeout(()=>again.classList.add("on"),4000);
+}
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const txt=inp.value.trim();
+  if(!txt){inp.classList.remove("shake");void inp.offsetWidth;inp.classList.add("shake");inp.focus();return;}
+  const r=reconocer(txt);
+  if(r)mostrar(r.k,false,r.cols,r.k2);else mostrar(pick(PEDIBLES).k,true);
+});
+again.addEventListener("click",()=>{
+  ramo=null;topEl.classList.remove("on");again.classList.remove("on");
+  intro.classList.remove("off");inp.value="";setTimeout(()=>inp.focus(),300);
+});
+addEventListener("resize",()=>{resize();if(ramo)ramo.ly=null;});
+resize();
+(document.fonts?document.fonts.load(`600 14px "IBM Plex Mono"`).catch(()=>{}):Promise.resolve()).finally(()=>requestAnimationFrame(frame));
+/* ================= lista de todas las flores ================= */
+// ícono: la flor vista desde arriba, dibujada con puntitos de su propio color
+const ICON={tulipan:["anchos",{n:6,w:.45,center:"dark"}],espiga:["hortensia",{ch:"o",sp:.15}],espata:["rosa",{soft:1}],ave:["estrella",{}],heliconia:["estrella",{}],
+  campanas:["anchos",{n:5,fused:1}],solidago:["limonium",{}]};
+function icono(f){
+  const own=FRONT.has(f.sh)||(f.sh==="espata"&&f.p.kind==="anturio")||(f.sh==="campanas"&&f.p.kind==="racimo");
+  const[sh,p]=own?[f.sh,f.p]:ICON[f.sh]||[f.sh,f.p];
+  const c=hex(COL[f.c.split(" ")[0]]||COL.rosa);
+  const it={p,c,c2:f.p.c2?hex(COL[f.p.c2]):mix(c,hex("#c9a7ff"),.55),cc:hex(COL[p.cc]||"#d9c85a"),cd:hex(COL[p.cd]||"#a8642c"),
+    n:p.n||(sh==="girasol"?20:sh==="margarita"?12:16),s:.4,rot:0,side:1,Rc:8};
+  const N=19,S=60,cell=S/N,k=document.createElement("canvas");k.width=k.height=S;const g=k.getContext("2d");
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i-(N-1)/2)/((N-1)/2)*1.05,y=(j-(N-1)/2)/((N-1)/2)*1.05;
+    const o=FL[sh](x,y,Math.hypot(x,y),Math.atan2(y,x),it);if(!o)continue;
+    g.globalAlpha=o[2]??1;g.fillStyle=rgb(o[1]);g.beginPath();g.arc((i+.5)*cell,(j+.5)*cell,cell*.5,0,TAU);g.fill();}
+  return k.toDataURL();
+}
+const sheet=$("sheet"),lista=$("lista"),allBtn=$("allBtn");
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function abrirLista(){
+  if(!lista.children.length){
+    const fl=[...PEDIBLES].sort((a,b)=>a.pl.localeCompare(b.pl,"es"));
+    $("sheetN").textContent=fl.length+" flores · toca una para elegirla";
+    lista.innerHTML=fl.map(f=>`<li><button type="button" data-n="${f.pl}"><img src="${icono(f)}" alt=""><span>${cap(f.pl)}</span></button></li>`).join("");
+  }
+  sheet.hidden=false;requestAnimationFrame(()=>sheet.classList.add("on"));
+  setTimeout(()=>$("sheetX").focus(),50);
+}
+function cerrarLista(foco){sheet.classList.remove("on");setTimeout(()=>{sheet.hidden=true;(foco||allBtn).focus();},300);}
+allBtn.addEventListener("click",abrirLista);
+$("sheetX").addEventListener("click",()=>cerrarLista());
+sheet.addEventListener("click",e=>{if(e.target===sheet)cerrarLista();});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)cerrarLista();});
+lista.addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(!b)return;inp.value=b.dataset.n;cerrarLista(inp);});
+window.__test={reconocer,abrirLista,keys:PEDIBLES.map(f=>f.k),
+  show(k,cols,k2){mostrar(k,false,cols,k2);ramo.start-=10000;},
+  solo(k){ramo=armar(k,[{t:k,n:1,sz:2.6,cols:FM[k].c.split(" ").slice(0,1),main:1}]);ramo.items[0].a=0;ramo.items[0].r=.55;ramo.start-=10000;intro.classList.add("off");}};
+}
+</script>
+</body>
+</html>
